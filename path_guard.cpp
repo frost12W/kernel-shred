@@ -169,6 +169,28 @@ PrepareStatus prepare(const std::wstring& input, PathInfo& out, std::wstring& er
     }
     out.is_directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
+    const std::wstring normalized = trim_trailing_separators(display);
+    const std::size_t slash = normalized.find_last_of(L"\\/");
+    const std::wstring name =
+        slash == std::wstring::npos ? normalized : normalized.substr(slash + 1);
+    const bool has_space = name.find(L' ') != std::wstring::npos;
+
+    if (!out.is_directory) {
+        if (has_space) {
+            error = L"ERROR: FILE has spaces in the name. "
+                    L"Files are not allowed - only FOLDERS with spaces in the name can be deleted.";
+        } else {
+            error = L"ERROR: files are not allowed. "
+                    L"Only FOLDERS with spaces in the name can be deleted.";
+        }
+        return PrepareStatus::RuleViolation;
+    }
+    if (!has_space) {
+        error = L"ERROR: FOLDER name has no spaces. "
+                L"Only folders with spaces in the name can be deleted.";
+        return PrepareStatus::RuleViolation;
+    }
+
     std::wstring final_path;
     if (resolve_final_path(out.full, final_path)) {
         out.canonical = final_path;

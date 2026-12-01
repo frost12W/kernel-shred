@@ -124,6 +124,10 @@ int wmain(int argc, wchar_t** argv) {
         std::wcout << error << L"\n";
         return finish(3);
     }
+    if (status == kshred::path_guard::PrepareStatus::RuleViolation) {
+        std::wcout << error << L"\n";
+        return finish(2);
+    }
     if (status != kshred::path_guard::PrepareStatus::Ok) {
         std::wcout << L"Invalid path: " << error << L"\n";
         return finish(2);

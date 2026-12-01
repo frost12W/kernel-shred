@@ -28,3 +28,12 @@ Correction: added -lshell32 -ladvapi32 (later -lole32 for CoInitializeEx) to bot
 Verification: .\build.ps1 and .\tests\run_tests.ps1 passed after the fix.
 Remaining uncertainty: none.
 
+[2026-12-01] BUILD BLOCKER - kshred.exe locked by a running instance
+Issue: lld-link failed to write output 'kshred.exe': permission denied.
+Reproduction: .\tests\run_tests.ps1 while an elevated kshred.exe (PID 15408) was still running.
+Impact: build stopped; no new executable produced.
+Root cause: Windows keeps the image file of a running executable locked against overwrite.
+Correction: moved the locked binary to build\kshred.locked.exe and built a fresh kshred.exe; the elevated user process was not terminated.
+Verification: .\tests\run_tests.ps1 passed after the rebuild, including the new file/folder space rules.
+Remaining uncertainty: the old instance remains running until the user closes it.
+

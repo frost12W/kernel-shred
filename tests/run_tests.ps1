@@ -1,4 +1,4 @@
-# RUN TESTS: BUILD, VERIFY GUARDS, DELETE LOCKED AND EXECUTABLE FILES
+# RUN TESTS: BUILD, VERIFY GUARDS, DELETE LOCKED AND EXECUTABLE FOLDERS
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -9,7 +9,7 @@ Set-Location $root
 $executable = Join-Path $root 'kshred.exe'
 $coreTests = Join-Path $root 'tests\test_core.exe'
 $locker = Join-Path $root 'tests\locker.exe'
-$integration = Join-Path $root 'build\integration'
+$integration = Join-Path $root 'build\integration folder'
 $testFlags = @('--elevated', '--no-wait')
 
 if (Test-Path $integration) {
@@ -17,10 +17,30 @@ if (Test-Path $integration) {
 }
 New-Item -ItemType Directory -Force -Path $integration | Out-Null
 
-$sample = Join-Path $integration 'sample.txt'
-Set-Content -Path $sample -Value 'sample'
-& $coreTests $sample
+$sampleFolder = Join-Path $integration 'sample folder'
+New-Item -ItemType Directory -Force -Path $sampleFolder | Out-Null
+$spaceFile = Join-Path $sampleFolder 'file with space.txt'
+Set-Content -Path $spaceFile -Value 'sample'
+
+$plainFolder = Join-Path $integration 'plain_folder'
+New-Item -ItemType Directory -Force -Path $plainFolder | Out-Null
+$plainFile = Join-Path $integration 'plainfile.txt'
+Set-Content -Path $plainFile -Value 'plain'
+
+& $coreTests $sampleFolder $spaceFile $plainFolder $plainFile
 if ($LASTEXITCODE -ne 0) { throw 'core tests failed' }
+
+$spaceOutput = ('y' | & $executable @testFlags $spaceFile 2>&1 | Out-String)
+if ($LASTEXITCODE -ne 2) { throw "file with spaces returned $LASTEXITCODE instead of 2" }
+if ($spaceOutput -notmatch 'FILE has spaces in the name') {
+    throw 'file with spaces error message is missing'
+}
+
+$plainFolderOutput = ('y' | & $executable @testFlags $plainFolder 2>&1 | Out-String)
+if ($LASTEXITCODE -ne 2) { throw "folder without spaces returned $LASTEXITCODE instead of 2" }
+if ($plainFolderOutput -notmatch 'FOLDER name has no spaces') {
+    throw 'folder without spaces error message is missing'
+}
 
 $names = @('report.docx', 'component.jsx', 'page.tsx', 'index.html', 'main.cpp')
 foreach ($name in $names) {
@@ -48,18 +68,19 @@ if (-not $exeProcess.HasExited) {
 }
 
 New-Item -ItemType Directory -Force -Path $integration | Out-Null
-$cancelFile = Join-Path $integration 'cancel.txt'
-Set-Content -Path $cancelFile -Value 'keep me'
-'n' | & $executable @testFlags $cancelFile | Out-Host
+$cancelFolder = Join-Path $integration 'cancel folder'
+New-Item -ItemType Directory -Force -Path $cancelFolder | Out-Null
+Set-Content -Path (Join-Path $cancelFolder 'keep.txt') -Value 'keep me'
+'n' | & $executable @testFlags $cancelFolder | Out-Host
 $cancelCode = $LASTEXITCODE
 if ($cancelCode -ne 4) { throw "cancel returned $cancelCode instead of 4" }
-if (-not (Test-Path $cancelFile)) { throw 'cancelled deletion removed the file' }
+if (-not (Test-Path $cancelFolder)) { throw 'cancelled deletion removed the folder' }
 
 'y' | & $executable @testFlags 'C:\Windows' | Out-Host
 $guardCode = $LASTEXITCODE
 if ($guardCode -ne 3) { throw "protected path returned $guardCode instead of 3" }
 
-$folderRoot = Join-Path $integration 'deep-folder'
+$folderRoot = Join-Path $integration 'deep folder'
 $nested = Join-Path $folderRoot 'nested\level2'
 New-Item -ItemType Directory -Force -Path $nested | Out-Null
 Set-Content -Path (Join-Path $folderRoot 'root.doc') -Value 'root'
