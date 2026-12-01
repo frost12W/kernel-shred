@@ -1,0 +1,6 @@
+.build-tmp/
+build/
+*.obj
+*.pdb
+kshred.exe
+tests/*.exe

@@ -1,106 +1,178 @@
+// KSHRED ENTRY POINT: ONE CONFIRMATION, TERMINATE BLOCKERS, DELETE PERMANENTLY
+#include <fcntl.h>
+#include <io.h>
+
 #include <iostream>
 #include <string>
-// windows api
-#include <Windows.h>
-// OS processes list
-#include <TlHelp32.h>
+#include <vector>
 
-int main() {
-    std::wstring inData;
-    std::wstring delPath;
+#include <windows.h>
 
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
+#include "elevation.h"
+#include "file_remover.h"
+#include "path_guard.h"
+#include "process_killer.h"
 
-    // --- Some things about Win API: --- 
-    // 1) if we use wcout/wcin - we can use default std out/cin with this windows output commands
-    // because it's consists to buffer overflow
-    // 2) "L" around text, because windows output needs advanced unicode (Unicode+)
-    // which can reading any languages and symbols
-    // 3) "\n" after wroten text, because it's helped us to read new clear line.
-    // This is mean, console buffer starting from clear line wich can be stored our writed path.
+namespace {
 
-// Use default UTF-8 stroke (char*)
-// -------------------------------
-// If we use wchar_t* = LR"..." we will using UTF-16, but standart is UTF-8
-// I use default UTF-8 char from stl
-// -------------------------------
-    const char* BANNER = R"(
+const wchar_t* kBanner = LR"(
   ██████╗ ██╗  ██╗██████╗ ██╗████████╗
- ██╔════╝ ██║  ██║██╔══██╗██║╚══██╔══╝
- ███████╗ ███████║██████╔╝██║   ██║   
- ██╔═══██╗╚════██║██╔══██╗██║   ██║   
- ╚██████╔╝     ██║██████╔╝██║   ██║   
-  ╚═════╝      ╚═╝╚═════╝ ╚═╝   ╚═╝   
+  ██╔════╝ ██║  ██║██╔══██╗██║╚══██╔══╝
+  ███████╗ ███████║██████╔╝██║   ██║
+  ██╔═══██╗╚════██║██╔══██╗██║   ██║
+  ╚██████╔╝     ██║██████╔╝██║   ██║
+   ╚═════╝      ╚═╝╚═════╝ ╚═╝   ╚═╝
 
-██████╗ ███████╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗███████╗██████╗ 
-██╔══██╗██╔════╝██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗╚██╗ ██╔╝██╔════╝██╔══██╗
-██║  ██║█████╗  ███████╗   ██║   ██████╔╝██║   ██║ ╚████╔╝ █████╗  ██████╔╝
-██║  ██║██╔══╝  ╚════██║   ██║   ██╔══██╗██║   ██║  ╚██╔╝  ██╔══╝  ██╔══██╗
-██████╔╝███████╗███████║   ██║   ██║  ██║╚██████╔╝   ██║   ███████╗██║  ██║
-╚═════╝ ╚══════╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝    ╚═╝   ╚══════╝╚═╝  ╚═╝
+ ██████╗ ███████╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗███████╗██████╗
+ ██╔══██╗██╔════╝██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗╚██╗ ██╔╝██╔════╝██╔══██╗
+ ██║  ██║█████╗  ███████╗   ██║   ██████╔╝██║   ██║ ╚████╔╝ █████╗  ██████╔╝
+ ██║  ██║██╔══╝  ╚════██║   ██║   ██╔══██╗██║   ██║  ╚██╔╝  ██╔══╝  ██╔══██╗
+ ██████╔╝███████╗███████║   ██║   ██║  ██║╚██████╔╝   ██║   ███████╗██║  ██║
+ ╚═════╝ ╚══════╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝    ╚═╝   ╚══════╝╚═╝  ╚═╝
 )";
 
-    std::wcout << BANNER << L"\n";
-    std::wcout << L"Write file/folder path for delete them.\n";
-    std::wcout << L"Path: ";
-
-    std::getline(std::wcin, inData);
-
-    // change input type to wide-stroke type
-    // DeleteFileW get only wide-stroke type (multi UNICODE type)
-    LPCWSTR processPath = inData.c_str();
-
-    DWORD writedPath = GetFileAttributesW(processPath);
-
-    // check correct writed file path with ternary operators
-    bool pathChecker = (writedPath != INVALID_FILE_ATTRIBUTES) ? true : false;
-
-    // without "()" algorithm will be incorrect (lower precedence)
-    std::wcout << (pathChecker ? L"File is exist\n\n" : L"File does not exist\n\n");
-
-    if (pathChecker == true){
-        std::wcout << L"Delete [" << inData << L"]?\n";
-        std::wcout << L"Y (yes) / N (no)\n\n";
-        std::getline(std::wcin, delPath);  
-
-        if (delPath == L"Y" || delPath == L"y"){
-        // use absolute delete func from windows API, it's delete files or folders from memory
-        // and that means one - you don't see deleted data at the bucket!
-        // DeleteFileW don't delete actual data by the path permanently zero out of hard drive
-        // the actual data space marked like UNALLOCATED SPACE and that's why we can't seeing deleted data in the bucket
-        // any action (created file/folder, installing something) will be taking this UNALLOCATED SPACE to new data
-        // -----------------------------------------------------
-       
-        // Giving structure to SHFileOperationW
-            std::wstring doubleNullPath = inData + L'\0'; 
-            
-            // SHFileOperationW structure set up
-            SHFILEOPSTRUCTW fileOp = { 0 };
-            fileOp.wFunc = FO_DELETE;
-            fileOp.pFrom = doubleNullPath.c_str();
-            fileOp.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI;
-        
-            // change old delete-info logic + checking initial SHFileOperationW structure
-            if (SHFileOperationW(&fileOp) == 0) {
-                std::wcout << L"Deleted complete!\n\n";
-            } else {
-                std::wcout << L"Delete error occurred.\n\n";
-            }
-
-        } else if (delPath == L"N" || delPath == L"n"){
-            std::wcout << L"Delete canceled.\n\n";
-        } else {
-            DWORD error = GetLastError();
-            std::wcout << L"Error: " << error << L"\n\n";
-
-        }
-    } else{
-        DWORD error = GetLastError();
-        std::wcout << L"Path error: " << error << L"\n\n";
+void print_blockers(const std::vector<kshred::process_killer::ProcessInfo>& blockers) {
+    if (blockers.empty()) {
+        std::wcout << L"Blocking processes: none detected.\n";
+        return;
     }
-    
-    
 
-    return 0;
+    int killable = 0;
+    for (const auto& process : blockers) {
+        if (!kshred::process_killer::is_protected(process)) {
+            ++killable;
+        }
+    }
+    std::wcout << L"Blocking processes: " << blockers.size() << L" found, "
+               << killable << L" will be terminated.\n";
+
+    for (std::size_t i = 0; i < blockers.size() && i < 12; ++i) {
+        const auto& process = blockers[i];
+        std::wcout << L"  " << (kshred::process_killer::is_protected(process) ? L"[keep] " : L"[kill] ")
+                   << process.name << L" (pid " << process.pid << L")\n";
+    }
+    if (blockers.size() > 12) {
+        std::wcout << L"  ... and " << (blockers.size() - 12) << L" more\n";
+    }
+}
+
+void print_failures(const kshred::file_remover::Result& result) {
+    if (result.failures.empty()) {
+        return;
+    }
+    std::wcout << L"\nCould not delete " << result.failures.size() << L" item(s):\n";
+    for (std::size_t i = 0; i < result.failures.size() && i < 20; ++i) {
+        std::wcout << L"  " << result.failures[i].path << L" - "
+                   << result.failures[i].message << L"\n";
+    }
+}
+
+void terminate_for_failures(const kshred::file_remover::Result& result) {
+    for (const auto& failure : result.failures) {
+        const DWORD attributes = GetFileAttributesW(failure.path.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES) {
+            continue;
+        }
+        const bool is_directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        auto blockers = kshred::process_killer::find_blockers(failure.path, is_directory);
+        std::vector<std::wstring> log;
+        kshred::process_killer::terminate_all(blockers, log);
+        for (const auto& line : log) {
+            std::wcout << L"  " << line << L"\n";
+        }
+    }
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    _setmode(_fileno(stdout), _O_U8TEXT);
+    _setmode(_fileno(stdin), _O_U8TEXT);
+
+    std::wcout << kBanner << L"\n";
+    std::wcout << L"Press ESC to exit.\n\n";
+
+    auto finish = [argc, argv](int code) -> int {
+        if (kshred::elevation::should_wait(argc, argv)) {
+            kshred::elevation::wait_for_exit_key();
+        }
+        return code;
+    };
+
+    std::wstring input;
+    if (argc > 1) {
+        for (int i = 1; i < argc; ++i) {
+            if (kshred::elevation::is_internal_flag(argv[i])) {
+                continue;
+            }
+            if (!input.empty()) {
+                input += L" ";
+            }
+            input += argv[i];
+        }
+    } else {
+        std::wcout << L"Write file/folder path for delete them.\nPath: ";
+        std::getline(std::wcin, input);
+    }
+
+    kshred::path_guard::PathInfo info;
+    std::wstring error;
+    const auto status = kshred::path_guard::prepare(input, info, error);
+    if (status == kshred::path_guard::PrepareStatus::Protected) {
+        std::wcout << error << L"\n";
+        return finish(3);
+    }
+    if (status != kshred::path_guard::PrepareStatus::Ok) {
+        std::wcout << L"Invalid path: " << error << L"\n";
+        return finish(2);
+    }
+
+    if (!kshred::elevation::is_elevated() &&
+        !kshred::elevation::has_flag(argc, argv, L"--elevated")) {
+        std::wcout << L"Requesting administrator rights...\n";
+        if (kshred::elevation::elevate(argc, argv)) {
+            std::wcout << L"Elevated instance started; this one will close.\n";
+            return 0;
+        }
+        std::wcout << L"WARNING: elevation unavailable; continuing with current rights.\n";
+    }
+
+    std::wcout << L"Target: " << info.display << L"\n";
+    const auto blockers = kshred::process_killer::find_blockers(info.full, info.is_directory);
+    print_blockers(blockers);
+
+    std::wcout << L"\nPermanently delete [" << info.display << L"]?\n";
+    std::wcout << L"Y (yes) / N (no)\n\n";
+    std::wstring answer;
+    std::getline(std::wcin, answer);
+    if (answer != L"Y" && answer != L"y") {
+        std::wcout << L"Delete canceled.\n";
+        return finish(4);
+    }
+
+    std::vector<std::wstring> log;
+    kshred::process_killer::terminate_all(blockers, log);
+    for (const auto& line : log) {
+        std::wcout << L"  " << line << L"\n";
+    }
+
+    kshred::file_remover::Result result;
+    kshred::file_remover::remove(info.full, result);
+    if (!result.failures.empty()) {
+        terminate_for_failures(result);
+        kshred::file_remover::retry_failures(result);
+    }
+
+    std::wcout << L"\nDeleted: " << result.files << L" file(s), "
+               << result.directories << L" folder(s).\n";
+    print_failures(result);
+
+    if (!result.failures.empty()) {
+        std::wcout << L"Deletion incomplete. Try again with administrator rights.\n";
+        return finish(1);
+    }
+    std::wcout << L"Deleted complete!\n";
+    return finish(0);
 }

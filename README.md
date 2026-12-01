@@ -1,26 +1,55 @@
-# Simple Windows file shredder
-### ⚠️DELETED FILES CAN'T BE RESTORED⚠️
-<p align="center">
-  <!-- <img src="https://github.com/user-attachments/assets/8d9e3181-cb23-481b-8c4b-90921652dd37" width="150" height="150" alt="c++"> -->
-  <img width="110" height="148" alt="file-deliting-util" src="https://github.com/user-attachments/assets/3a7f20f2-5031-4795-9fcf-5cf868726ba5" />
-</p>
+# kshred
 
-## Introduction
-Light **Windows clear tool, for delete all junked & malware files permanently** from the command line. It is designed for both **default users and devs**. You can use it to quickly remove unnecessary files, folders, project files, build artifacts, temporary data, and other unwanted data from your system.
+Утилита для **безвозвратного** удаления файлов и папок в Windows без корзины.
+Находит процессы, которые мешают удалению, завершает их (кроме системных компонентов Windows), затем удаляет цель.
 
-The utility is lightweight, fast, and focused on one task: **deleting files and folders without unnecessary complexity.**
+> ⚠️ Удалённые файлы не восстанавливаются. Утилита спрашивает одно подтверждение перед каждым удалением.
 
-## System requirements
-- CPU architecture: x86_64, x64
-- OS: Windows 10-11
-  
-## For devs
-- Address sizes: doesn't metter
-- Virtualization: doesn't metter
-- Hypervisor vendor: Microsoft
-- Vulnerabilities, NUMA, Caches: doesn't metter
+## Что умеет
 
-## Open your PowerShell, paste and run
+- удаляет файлы и **папки с содержимым по полному пути** рекурсивно, включая `.docx`, `.jsx`, `.tsx`, `.html`, `.cpp`, `.exe` и любые другие расширения;
+- находит держателей файла через **Restart Manager API** и дополнительно сканирует процессы по пути их `.exe`;
+- завершает найденные процессы, но **не трогает** системные процессы Windows (`C:\Windows\...`, `smss.exe`, `csrss.exe`, `wininit.exe`, `winlogon.exe`, `services.exe`, `lsass.exe`, `svchost.exe` и critical-процессы Restart Manager);
+- удаляет заблокированные файлы через `SetFileInformationByHandle(FileDispositionInfoEx, POSIX_SEMANTICS)`;
+- не даёт удалить `C:\Windows`, любые вложенные пути, корни дисков, device-пути (`\\.\PhysicalDrive0`) и цели, которые резолвятся в защищённое место через симлинк/junction;
+- не переходит по symlink/junction внутри удаляемой папки — удаляется сама ссылка;
+- при нехватке прав **сам запрашивает повышение через UAC** (`ShellExecuteExW("runas")`) и продолжает работу уже от имени администратора;
+- под названием утилиты в консоли выводится подсказка `Press ESC to exit.`; после завершения работы окно не закрывается, пока не нажат **Esc**.
+
+Если UAC отключён, пользователь не имеет прав администратора или запрос отклонён — утилита выводит предупреждение и продолжает с текущими правами, а не падает. Это сделано для работы на разных конфигурациях Windows.
+
+Служебные флаги (для тестов и неинтерактивного запуска): `--elevated` — не запрашивать UAC повторно, `--no-wait` — не ждать нажатия Esc.
+
+## Сборка
+
+Нужны `clang++` (проверено на 22.1.8) и Windows SDK. Сборка и все временные файлы остаются внутри папки проекта:
+
+```powershell
+.\build.ps1
 ```
-irm https://raw.githubusercontent.com/Toaster123G/path-destroyer-windows/main/run.ps1 | iex
+
+Результат: `kshred.exe`, `tests/test_core.exe`, `tests/locker.exe`.
+
+## Запуск
+
+```powershell
+.\run.ps1 "D:\path\to\file-or-folder"
 ```
+
+`run.ps1` запускает **локально собранный** `kshred.exe`. Скрипт не скачивает ничего из интернета и не пишет во временные папки вне проекта — в отличие от старой версии, которая тянула `64del.exe` из GitHub в `%TEMP%`.
+
+Без аргумента утилита сама спросит путь. Потом задаётся **один** вопрос `Y/N`.
+
+Коды возврата: `0` — успех, `1` — часть файлов не удалена, `2` — некорректный путь, `3` — путь защищён, `4` — отмена.
+
+## Тесты
+
+```powershell
+.\tests\run_tests.ps1
+```
+
+Проверяются правила защиты путей и процессов, удаление файлов разных расширений, удаление файла с эксклюзивной блокировкой, удаление запущенного `.exe`, удаление вложенной папки с read-only файлом, отмена, отказ для `C:\Windows`, а также разбор служебных флагов повышения. Тесты запускаются с `--elevated --no-wait`, чтобы не показывать UAC и не ждать Esc. Все тестовые файлы создаются внутри `build\integration`.
+
+## Статус
+
+Реализация на чистом C++17/20 + WinAPI, без драйверов и внешних зависимостей, кроме Windows SDK, `rstrtmgr.lib`, `shell32.lib`, `advapi32.lib` и `ole32.lib`. Утилита **не перезаписывает** данные на диске: файл удаляется без корзины, пространство помечается свободным. Надёжное стирание содержимого на SSD/NTFS требует отдельного R&D и в этой версии не заявлено.

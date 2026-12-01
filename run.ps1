@@ -1,11 +1,15 @@
-# NOTE: when we write run binary file (OS is doesn't metter) we need to run install script
-# irm https://example.com/branch_name/run_script_name.ps1 | iex
-# -------------------------------------------------------------
-# remote download url
-$url = "https://raw.githubusercontent.com/Toaster123G/path-destroyer-windows/main/64del.exe"
-# dowloadable like tenporarely file
-$tmp = "$env:TEMP/64del.exe"
+# RUN: LAUNCH THE LOCALLY BUILT KSHRED BINARY WITHOUT DOWNLOADING ANYTHING
+param(
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$TargetArgs
+)
 
-Invoke-WebRequest $url -Outfile $tmp
-& $tmp
-Remove-Item $tmp
+$ErrorActionPreference = 'Stop'
+
+$executable = Join-Path $PSScriptRoot 'kshred.exe'
+if (-not (Test-Path $executable)) {
+    & (Join-Path $PSScriptRoot 'build.ps1')
+}
+
+& $executable @TargetArgs
+exit $LASTEXITCODE

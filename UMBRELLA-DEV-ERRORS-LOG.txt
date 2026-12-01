@@ -1,0 +1,30 @@
+UMBRELLA-DEV ERROR LOG - kshred
+Workspace: D:\Nexus\Projects\Laboratory\kshred
+
+[2026-11-22] BUILD ERROR - main.cpp banner type
+Issue: const wchar_t* initialized from a narrow raw string literal R"(...)".
+Reproduction: .\build.ps1 after replacing the banner.
+Impact: build stopped before any executable was produced.
+Root cause: missing L prefix on the raw string literal.
+Correction: LR"(...)" used for the wide banner.
+Verification: .\build.ps1 completed successfully; tests/run_tests.ps1 passed.
+Remaining uncertainty: none.
+
+[2026-11-22] RUNTIME DEFECT - no console output when stdout is redirected
+Issue: std::wcout produced no text when kshred.exe output was piped (test runner, CI).
+Reproduction: printf 'y\n' | ./kshred.exe <file> printed only empty lines.
+Impact: unreadable diagnostics in scripts; interactive console was affected less.
+Root cause: wide stream to a non-console handle needs UTF-8 text mode on Windows CRT.
+Correction: _setmode(_fileno(stdout), _O_U8TEXT) and the same for stdin before output.
+Verification: tests/run_tests.ps1 after rebuild shows full banner, blocker list and result lines.
+Remaining uncertainty: behaviour under non-UTF-8 third-party terminals was not tested.
+
+[2026-12-01] BUILD ERROR - missing import libraries after adding elevation
+Issue: lld-link reported undefined __declspec(dllimport) OpenProcessToken and GetTokenInformation.
+Reproduction: .\build.ps1 after adding elevation.cpp.
+Impact: build stopped; no executable produced.
+Root cause: clang++ does not auto-link Advapi32 for token APIs; ShellExecuteEx also needs Shell32.
+Correction: added -lshell32 -ladvapi32 (later -lole32 for CoInitializeEx) to both build targets.
+Verification: .\build.ps1 and .\tests\run_tests.ps1 passed after the fix.
+Remaining uncertainty: none.
+
