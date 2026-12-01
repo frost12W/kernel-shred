@@ -30,17 +30,23 @@ Set-Content -Path $plainFile -Value 'plain'
 & $coreTests $sampleFolder $spaceFile $plainFolder $plainFile
 if ($LASTEXITCODE -ne 0) { throw 'core tests failed' }
 
-$spaceOutput = ('y' | & $executable @testFlags $spaceFile 2>&1 | Out-String)
-if ($LASTEXITCODE -ne 2) { throw "file with spaces returned $LASTEXITCODE instead of 2" }
-if ($spaceOutput -notmatch 'FILE has spaces in the name') {
-    throw 'file with spaces error message is missing'
-}
+'y' | & $executable @testFlags $plainFile | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "single file deletion failed with code $LASTEXITCODE" }
+if (Test-Path $plainFile) { throw 'single file still exists' }
 
-$plainFolderOutput = ('y' | & $executable @testFlags $plainFolder 2>&1 | Out-String)
-if ($LASTEXITCODE -ne 2) { throw "folder without spaces returned $LASTEXITCODE instead of 2" }
-if ($plainFolderOutput -notmatch 'FOLDER name has no spaces') {
-    throw 'folder without spaces error message is missing'
-}
+$markedFile = Join-Path $integration 'file-name_file+1.txt'
+Set-Content -Path $markedFile -Value 'marked'
+'y' | & $executable @testFlags $markedFile | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "marked file deletion failed with code $LASTEXITCODE" }
+if (Test-Path $markedFile) { throw 'marked file still exists' }
+
+'y' | & $executable @testFlags $plainFolder | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "plain folder deletion failed with code $LASTEXITCODE" }
+if (Test-Path $plainFolder) { throw 'plain folder still exists' }
+
+'y' | & $executable @testFlags $spaceFile | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "spaced file deletion failed with code $LASTEXITCODE" }
+if (Test-Path $spaceFile) { throw 'spaced file still exists' }
 
 $names = @('report.docx', 'component.jsx', 'page.tsx', 'index.html', 'main.cpp')
 foreach ($name in $names) {
@@ -80,7 +86,7 @@ if (-not (Test-Path $cancelFolder)) { throw 'cancelled deletion removed the fold
 $guardCode = $LASTEXITCODE
 if ($guardCode -ne 3) { throw "protected path returned $guardCode instead of 3" }
 
-$folderRoot = Join-Path $integration 'deep folder'
+$folderRoot = Join-Path $integration 'deep-folder_2'
 $nested = Join-Path $folderRoot 'nested\level2'
 New-Item -ItemType Directory -Force -Path $nested | Out-Null
 Set-Content -Path (Join-Path $folderRoot 'root.doc') -Value 'root'

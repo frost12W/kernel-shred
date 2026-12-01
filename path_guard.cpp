@@ -140,18 +140,18 @@ bool is_within(const std::wstring& base, const std::wstring& candidate) {
 
 PrepareStatus prepare(const std::wstring& input, PathInfo& out, std::wstring& error) {
     if (input.empty()) {
-        error = L"Path is empty.";
+        error = L"Empty path.";
         return PrepareStatus::Invalid;
     }
 
     const std::wstring display = absolute_path(expand_environment(input));
     if (display.empty()) {
-        error = L"Cannot resolve the path.";
+        error = L"Bad path.";
         return PrepareStatus::Invalid;
     }
 
     if (is_protected_text(display)) {
-        error = L"REFUSED: protected system path.";
+        error = L"Refused: system path.";
         out.original = input;
         out.display = display;
         return PrepareStatus::Protected;
@@ -164,38 +164,17 @@ PrepareStatus prepare(const std::wstring& input, PathInfo& out, std::wstring& er
     const DWORD attributes = GetFileAttributesW(out.full.c_str());
     out.exists = attributes != INVALID_FILE_ATTRIBUTES;
     if (!out.exists) {
-        error = L"Path does not exist.";
+        error = L"Not found.";
         return PrepareStatus::Invalid;
     }
     out.is_directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
-    const std::wstring normalized = trim_trailing_separators(display);
-    const std::size_t slash = normalized.find_last_of(L"\\/");
-    const std::wstring name =
-        slash == std::wstring::npos ? normalized : normalized.substr(slash + 1);
-    const bool has_space = name.find(L' ') != std::wstring::npos;
-
-    if (!out.is_directory) {
-        if (has_space) {
-            error = L"ERROR: FILE has spaces in the name. "
-                    L"Files are not allowed - only FOLDERS with spaces in the name can be deleted.";
-        } else {
-            error = L"ERROR: files are not allowed. "
-                    L"Only FOLDERS with spaces in the name can be deleted.";
-        }
-        return PrepareStatus::RuleViolation;
-    }
-    if (!has_space) {
-        error = L"ERROR: FOLDER name has no spaces. "
-                L"Only folders with spaces in the name can be deleted.";
-        return PrepareStatus::RuleViolation;
-    }
-
+    // Имена не ограничиваются: одиночные имена и имена с пробелом/-/_+<> разрешены.
     std::wstring final_path;
     if (resolve_final_path(out.full, final_path)) {
         out.canonical = final_path;
         if (is_protected_text(final_path)) {
-            error = L"REFUSED: the path resolves to a protected system location.";
+            error = L"Refused: protected target.";
             return PrepareStatus::Protected;
         }
     }

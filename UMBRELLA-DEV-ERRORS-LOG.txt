@@ -37,3 +37,12 @@ Correction: moved the locked binary to build\kshred.locked.exe and built a fresh
 Verification: .\tests\run_tests.ps1 passed after the rebuild, including the new file/folder space rules.
 Remaining uncertainty: the old instance remains running until the user closes it.
 
+[2026-12-01] RUNTIME DEFECT - single-name file was rejected
+Issue: file.txt without spaces was refused; multi-part names with -/_+<> were also unclear.
+Reproduction: kshred.exe file.txt after the folder-space-only rule was introduced.
+Impact: valid files and folders could not be deleted.
+Root cause: name validation was too narrow.
+Correction: removed the restriction; single names and names with space or -/_+<> are accepted for files and folders. Error strings were shortened.
+Verification: .\tests\run_tests.ps1 passed with direct deletion of file.txt-style, spaced and marked names.
+Remaining uncertainty: none.
+

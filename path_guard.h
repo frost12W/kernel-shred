@@ -9,7 +9,6 @@ enum class PrepareStatus {
     Ok,
     Invalid,
     Protected,
-    RuleViolation,
 };
 
 struct PathInfo {

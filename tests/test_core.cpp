@@ -84,16 +84,19 @@ int wmain(int argc, wchar_t** argv) {
         assert(info.full.rfind(L"\\\\?\\", 0) == 0);
     }
     if (argc > 2) {
-        assert(prepare(argv[2], info, error) == PrepareStatus::RuleViolation);
-        assert(error.find(L"FILE has spaces in the name") != std::wstring::npos);
+        assert(prepare(argv[2], info, error) == PrepareStatus::Ok);
+        assert(info.exists);
+        assert(!info.is_directory);
     }
     if (argc > 3) {
-        assert(prepare(argv[3], info, error) == PrepareStatus::RuleViolation);
-        assert(error.find(L"FOLDER name has no spaces") != std::wstring::npos);
+        assert(prepare(argv[3], info, error) == PrepareStatus::Ok);
+        assert(info.exists);
+        assert(info.is_directory);
     }
     if (argc > 4) {
-        assert(prepare(argv[4], info, error) == PrepareStatus::RuleViolation);
-        assert(error.find(L"files are not allowed") != std::wstring::npos);
+        assert(prepare(argv[4], info, error) == PrepareStatus::Ok);
+        assert(info.exists);
+        assert(!info.is_directory);
     }
 
     std::puts("core tests: OK");

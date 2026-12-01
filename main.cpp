@@ -60,7 +60,7 @@ void print_failures(const kshred::file_remover::Result& result) {
     if (result.failures.empty()) {
         return;
     }
-    std::wcout << L"\nCould not delete " << result.failures.size() << L" item(s):\n";
+    std::wcout << L"\nFailed " << result.failures.size() << L" item(s):\n";
     for (std::size_t i = 0; i < result.failures.size() && i < 20; ++i) {
         std::wcout << L"  " << result.failures[i].path << L" - "
                    << result.failures[i].message << L"\n";
@@ -124,12 +124,8 @@ int wmain(int argc, wchar_t** argv) {
         std::wcout << error << L"\n";
         return finish(3);
     }
-    if (status == kshred::path_guard::PrepareStatus::RuleViolation) {
-        std::wcout << error << L"\n";
-        return finish(2);
-    }
     if (status != kshred::path_guard::PrepareStatus::Ok) {
-        std::wcout << L"Invalid path: " << error << L"\n";
+        std::wcout << L"Invalid: " << error << L"\n";
         return finish(2);
     }
 
@@ -140,7 +136,7 @@ int wmain(int argc, wchar_t** argv) {
             std::wcout << L"Elevated instance started; this one will close.\n";
             return 0;
         }
-        std::wcout << L"WARNING: elevation unavailable; continuing with current rights.\n";
+        std::wcout << L"Warning: no elevation; continuing.\n";
     }
 
     std::wcout << L"Target: " << info.display << L"\n";
@@ -174,7 +170,7 @@ int wmain(int argc, wchar_t** argv) {
     print_failures(result);
 
     if (!result.failures.empty()) {
-        std::wcout << L"Deletion incomplete. Try again with administrator rights.\n";
+        std::wcout << L"Incomplete. Run as admin.\n";
         return finish(1);
     }
     std::wcout << L"Deleted complete!\n";
