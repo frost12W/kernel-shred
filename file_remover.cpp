@@ -3,6 +3,8 @@
 
 #include <windows.h>
 
+#include "ownership.h"
+
 namespace kshred::file_remover {
 namespace {
 
@@ -58,7 +60,7 @@ bool delete_entry(const std::wstring& full_path, bool is_directory) {
 
 }  // namespace
 
-bool remove(const std::wstring& full_path, Result& result, int depth) {
+bool remove(const std::wstring& full_path, Result& result, bool take_ownership, int depth) {
     if (depth > kMaxDepth) {
         add_failure(result, full_path, L"recursion limit");
         return false;
@@ -72,11 +74,29 @@ bool remove(const std::wstring& full_path, Result& result, int depth) {
     const bool is_reparse_point = (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
     const bool is_directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 && !is_reparse_point;
     bool ok = true;
+    bool ownership_applied = false;
+
+    auto ensure_ownership = [&]() {
+        if (!take_ownership || ownership_applied) {
+            return ownership_applied;
+        }
+        if (kshred::ownership::take(full_path, is_directory)) {
+            ownership_applied = true;
+            ++result.ownership_taken;
+        }
+        return ownership_applied;
+    };
 
     if (is_directory) {
         WIN32_FIND_DATAW entry{};
         HANDLE search = FindFirstFileW((full_path + L"\\*").c_str(), &entry);
+        DWORD enumerate_error = search == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+        if (search == INVALID_HANDLE_VALUE && ensure_ownership()) {
+            search = FindFirstFileW((full_path + L"\\*").c_str(), &entry);
+            enumerate_error = search == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+        }
         if (search == INVALID_HANDLE_VALUE) {
+            SetLastError(enumerate_error);
             add_failure(result, full_path, L"enumerate");
             ok = false;
         } else {
@@ -85,7 +105,7 @@ bool remove(const std::wstring& full_path, Result& result, int depth) {
                 if (name == L"." || name == L"..") {
                     continue;
                 }
-                if (!remove(full_path + L"\\" + name, result, depth + 1)) {
+                if (!remove(full_path + L"\\" + name, result, take_ownership, depth + 1)) {
                     ok = false;
                 }
             } while (FindNextFileW(search, &entry));
@@ -93,7 +113,17 @@ bool remove(const std::wstring& full_path, Result& result, int depth) {
         }
     }
 
-    if (!delete_entry(full_path, is_directory)) {
+    bool deleted = delete_entry(full_path, is_directory);
+    DWORD delete_error = deleted ? ERROR_SUCCESS : GetLastError();
+    if (!deleted && ensure_ownership()) {
+        deleted = delete_entry(full_path, is_directory);
+        if (!deleted) {
+            delete_error = GetLastError();
+        }
+    }
+
+    if (!deleted) {
+        SetLastError(delete_error);
         add_failure(result, full_path, is_directory ? L"remove directory" : L"delete file");
         ok = false;
     } else if (is_directory) {
@@ -105,7 +135,7 @@ bool remove(const std::wstring& full_path, Result& result, int depth) {
     return ok;
 }
 
-void retry_failures(Result& result) {
+void retry_failures(Result& result, bool take_ownership) {
     std::vector<std::wstring> pending;
     pending.reserve(result.failures.size());
     for (const auto& failure : result.failures) {
@@ -113,7 +143,7 @@ void retry_failures(Result& result) {
     }
     result.failures.clear();
     for (const auto& path : pending) {
-        remove(path, result);
+        remove(path, result, take_ownership);
     }
 }
 

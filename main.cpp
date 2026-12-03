@@ -139,7 +139,11 @@ int wmain(int argc, wchar_t** argv) {
         std::wcout << L"Warning: no elevation; continuing.\n";
     }
 
+    const bool take_ownership = kshred::elevation::has_flag(argc, argv, L"--take-ownership");
     std::wcout << L"Target: " << info.display << L"\n";
+    if (take_ownership) {
+        std::wcout << L"Take ownership enabled: ACLs of the target will be changed.\n";
+    }
     const auto blockers = kshred::process_killer::find_blockers(info.full, info.is_directory);
     print_blockers(blockers);
 
@@ -159,14 +163,17 @@ int wmain(int argc, wchar_t** argv) {
     }
 
     kshred::file_remover::Result result;
-    kshred::file_remover::remove(info.full, result);
+    kshred::file_remover::remove(info.full, result, take_ownership);
     if (!result.failures.empty()) {
         terminate_for_failures(result);
-        kshred::file_remover::retry_failures(result);
+        kshred::file_remover::retry_failures(result, take_ownership);
     }
 
     std::wcout << L"\nDeleted: " << result.files << L" file(s), "
                << result.directories << L" folder(s).\n";
+    if (result.ownership_taken > 0) {
+        std::wcout << L"Ownership taken: " << result.ownership_taken << L" item(s).\n";
+    }
     print_failures(result);
 
     if (!result.failures.empty()) {

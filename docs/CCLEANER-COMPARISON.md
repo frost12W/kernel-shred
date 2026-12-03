@@ -42,6 +42,7 @@ Legend: **Есть** — реализовано; **Частично** — ест
 | 28 | Self-elevation через UAC | — | Есть | Есть | У kshred best-effort: при отказе продолжает с текущими правами |
 | 29 | Антивирусное сканирование/сигнатуры | — | Нет | Нет | Ни kshred, ни CCleaner не являются антивирусом |
 | 30 | Ожидание Esc перед закрытием | — | Есть | Нет | Эргономика, на объём памяти не влияет |
+| 31 | Снятие защиты TrustedInstaller/ACL по флагу | С | Есть (флаг) | Нет | `--take-ownership` меняет владельца и DACL; CCleaner такого механизма не имеет |
 
 ## Метрики, реально влияющие на освобождение
 
@@ -69,7 +70,7 @@ Legend: **Есть** — реализовано; **Частично** — ест
 
 ## Источники
 
-- kshred: локальные файлы `main.cpp`, `path_guard.cpp`, `process_killer.cpp`, `file_remover.cpp`, `elevation.cpp`, `tests/run_tests.ps1` — проверено 2026-12-01.
+- kshred: локальные файлы `main.cpp`, `path_guard.cpp`, `process_killer.cpp`, `file_remover.cpp`, `ownership.cpp`, `elevation.cpp`, `tests/run_tests.ps1` — проверено 2026-12-03.
 - CCleaner (вторичные источники, официальный сайт недоступен из этой сессии):
   - https://cyberlab.com/ccleaner-review — обзор 2026: Duplicate Finder, Disk Analyzer, Driver Update, Registry tool.
   - https://bestcomputercleaner.com/ccleaner-your-complete-guide — обзор: Health Check, Custom Clean, Registry Cleaner, Startup, browser plugins, Duplicate Finder, Disk Analyzer, Drive Wiper, scheduled cleaning.

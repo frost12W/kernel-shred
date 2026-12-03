@@ -56,7 +56,8 @@ bool is_elevated() {
 }
 
 bool is_internal_flag(const std::wstring& argument) {
-    return argument == L"--elevated" || argument == L"--no-wait";
+    return argument == L"--elevated" || argument == L"--no-wait" ||
+           argument == L"--take-ownership";
 }
 
 bool has_flag(int argc, wchar_t** argv, const wchar_t* flag) {

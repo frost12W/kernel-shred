@@ -49,6 +49,25 @@ H1 **опровергнута** как универсальный метод, H2
 
 Проверка в автоматических тестах: разбор служебных флагов и экранирование аргументов (юнит-тест); сам интерактивный UAC-диалог не автоматизирован и не был подтверждён в этой сессии.
 
+## Дополнение (2026-12-03): защита TrustedInstaller и флаг `--take-ownership`
+
+Проверка `C:\Program Files\Internet Explorer` показала, что одного повышения прав недостаточно. Владелец папки и файлов — `NT SERVICE\TrustedInstaller`; наследование ACL отключено, а у `BUILTIN\Administrators` на дочерние файлы есть только `ReadAndExecute`. Поэтому `CreateFileW(..., DELETE, ...)` возвращает `ERROR_ACCESS_DENIED` (5) даже в elevated-процессе.
+
+Решение: явный флаг `--take-ownership`. Для каждого элемента, который не удалось удалить (или перечислить), утилита:
+
+1. включает `SeTakeOwnershipPrivilege` и `SeRestorePrivilege` в своём токене (best-effort);
+2. меняет владельца на текущего пользователя через `SetNamedSecurityInfoW(OWNER_SECURITY_INFORMATION)`;
+3. удаляет прежние ACE текущего пользователя и добавляет `GENERIC_ALL` через `SetEntriesInAclW` + `SetNamedSecurityInfoW(DACL_SECURITY_INFORMATION)`;
+4. повторяет удаление.
+
+Без флага ACL не меняются. Флаг не отменяет защиту `C:\Windows`, корней дисков и device-путей из `path_guard`.
+
+- Microsoft Learn, `SetNamedSecurityInfoW function (aclapi.h)`: https://learn.microsoft.com/en-us/windows/win32/api/aclapi/nf-aclapi-setnamedsecurityinfow — подтверждает установку owner/DACL.
+- Microsoft Learn, `SetEntriesInAclW function (aclapi.h)`: https://learn.microsoft.com/en-us/windows/win32/api/aclapi/nf-aclapi-setentriesinaclw — подтверждает построение нового ACL с `SET_ACCESS`.
+- Microsoft Learn, `AdjustTokenPrivileges function (securitybaseapi.h)`: https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-adjusttokenprivileges — подтверждает включение привилегий токена.
+
+Проверка: интеграционный тест создаёт файл с ACL `Users:(RX)`; без флага удаление возвращает код 1 и файл остаётся, с `--take-ownership` файл удаляется. Реальная папка `C:\Program Files\Internet Explorer` в автотестах не удалялась.
+
 ## Ограничения и открытые вопросы
 
 - Эксперимент проведён на одном хосте (Windows, clang 22.1.8, SDK 10.0.26100.0) и не доказывает поведение на других версиях Windows и файловых системах.

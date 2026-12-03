@@ -100,5 +100,18 @@ $folderCode = $LASTEXITCODE
 if ($folderCode -ne 0) { throw "folder deletion failed with code $folderCode" }
 if (Test-Path $folderRoot) { throw 'nested folder still exists after deletion' }
 
+$protectedFile = Join-Path $integration 'acl-protected.txt'
+Set-Content -Path $protectedFile -Value 'protected'
+& "$env:SystemRoot\System32\icacls.exe" $protectedFile /inheritance:r /grant:r '*S-1-5-32-545:(RX)' /c | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'failed to restrict test file ACL' }
+
+'y' | & $executable @testFlags $protectedFile | Out-Null
+if ($LASTEXITCODE -ne 1) { throw "ACL test without ownership returned $LASTEXITCODE instead of 1" }
+if (-not (Test-Path $protectedFile)) { throw 'ACL test file was deleted without --take-ownership' }
+
+'y' | & $executable @testFlags '--take-ownership' $protectedFile | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "ACL deletion with --take-ownership failed with code $LASTEXITCODE" }
+if (Test-Path $protectedFile) { throw 'ACL test file still exists after --take-ownership' }
+
 Remove-Item -Recurse -Force $integration
 Write-Host 'all tests: OK'

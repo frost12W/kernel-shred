@@ -11,7 +11,7 @@ $env:TEMP = $tmp
 $compiler = 'clang++'
 $flags = @('-std=c++20', '-O2', '-Wall', '-Wextra')
 
-& $compiler @flags main.cpp path_guard.cpp process_killer.cpp file_remover.cpp elevation.cpp -o kshred.exe -lrstrtmgr -lshell32 -ladvapi32 -lole32
+& $compiler @flags main.cpp path_guard.cpp process_killer.cpp file_remover.cpp elevation.cpp ownership.cpp -o kshred.exe -lrstrtmgr -lshell32 -ladvapi32 -lole32
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build kshred.exe' }
 
 & $compiler @flags tests/test_core.cpp path_guard.cpp process_killer.cpp elevation.cpp -o tests/test_core.exe -lrstrtmgr -lshell32 -ladvapi32 -lole32

@@ -46,3 +46,12 @@ Correction: removed the restriction; single names and names with space or -/_+<>
 Verification: .\tests\run_tests.ps1 passed with direct deletion of file.txt-style, spaced and marked names.
 Remaining uncertainty: none.
 
+[2026-12-03] RUNTIME DEFECT - Access denied on TrustedInstaller-owned folder
+Issue: C:\Program Files\Internet Explorer could not be deleted; child files returned Win32 error 5.
+Reproduction: CreateFileW(path, DELETE) on the folder and on iexplore.exe as a non-elevated user.
+Impact: even an elevated kshred instance would fail, because Administrators had only ReadAndExecute on the child files.
+Root cause: owner is NT SERVICE\TrustedInstaller, ACL inheritance is disabled, and no DELETE ACE exists for Administrators; the files are hardlinked Windows component payload in WinSxS.
+Correction: added an explicit --take-ownership flag that enables SeTakeOwnershipPrivilege/SeRestorePrivilege, sets the owner to the current user, and grants full control before retrying deletion.
+Verification: .\tests\run_tests.ps1 passed, including a file restricted to Users:(RX): deletion fails without the flag (code 1) and succeeds with --take-ownership.
+Remaining uncertainty: the real C:\Program Files\Internet Explorer folder was not deleted in tests; Windows Update/SFC may restore it, and legacy apps that launch iexplore.exe may break.
+

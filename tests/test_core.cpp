@@ -67,14 +67,17 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t elevatedFlag[] = L"--elevated";
     wchar_t spacedPath[] = L"D:\\My Folder\\file.txt";
     wchar_t noWaitFlag[] = L"--no-wait";
-    wchar_t* fakeArgv[] = {nullptr, elevatedFlag, spacedPath, noWaitFlag};
+    wchar_t takeOwnershipFlag[] = L"--take-ownership";
+    wchar_t* fakeArgv[] = {nullptr, elevatedFlag, takeOwnershipFlag, spacedPath, noWaitFlag};
 
-    assert(kshred::elevation::has_flag(4, fakeArgv, L"--elevated"));
+    assert(kshred::elevation::has_flag(5, fakeArgv, L"--elevated"));
+    assert(kshred::elevation::has_flag(5, fakeArgv, L"--take-ownership"));
     assert(kshred::elevation::is_internal_flag(L"--no-wait"));
+    assert(kshred::elevation::is_internal_flag(L"--take-ownership"));
     assert(!kshred::elevation::is_internal_flag(L"D:\\My Folder\\file.txt"));
-    assert(kshred::elevation::build_parameters(4, fakeArgv) ==
-           L"\"D:\\My Folder\\file.txt\" --no-wait");
-    assert(!kshred::elevation::should_wait(4, fakeArgv));
+    assert(kshred::elevation::build_parameters(5, fakeArgv) ==
+           L"--take-ownership \"D:\\My Folder\\file.txt\" --no-wait");
+    assert(!kshred::elevation::should_wait(5, fakeArgv));
     (void)kshred::elevation::is_elevated();
 
     if (argc > 1) {
