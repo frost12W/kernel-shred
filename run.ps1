@@ -3,7 +3,7 @@
 # -Local: build/use kshred.exe from this repository instead.
 #
 # Usage:
-#   irm https://raw.githubusercontent.com/Toaster123G/path-destroyer-windows/main/run.ps1 | iex
+#   irm https://raw.githubusercontent.com/frost12W/kernel-shred/main/run.ps1 | iex
 #   .\run.ps1 "D:\path\to\file-or-folder"
 #   .\run.ps1 -Local "D:\path\to\file-or-folder"
 
@@ -20,8 +20,8 @@ if ($useLocal) {
     & $executable @targetArgs
 }
 else {
-    # Original remote download URL (kept exactly as before).
-    $url = 'https://raw.githubusercontent.com/Toaster123G/path-destroyer-windows/main/64del.exe'
+    # Current remote download URL.
+    $url = 'https://raw.githubusercontent.com/frost12W/kernel-shred/main/64del.exe'
     $tmp = Join-Path $env:TEMP '64del.exe'
 
     Invoke-WebRequest $url -OutFile $tmp

